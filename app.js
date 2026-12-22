@@ -28,6 +28,7 @@
   state.tasks = (state.tasks || []).map(C.normalizeTask).filter(Boolean);
   let settings = load(SETTINGS_KEY, { url: '', user: '', pass: '', key: '', path: 'todoflow/todoflow.enc.json', auto: true, verified: false });
   let query = '';
+  let showDone = localStorage.getItem('todoflow.showDone') !== '0';
   let groupFilter = 'all'; // 'all' | '' (未分组) | group name
   let syncBusy = false;
   let syncError = '';
@@ -128,6 +129,7 @@
     const list = visible();
     const byStatus = {};
     for (const s of C.STATUSES) byStatus[s] = C.sortTasks(list.filter(t => t.status === s));
+    $('#board').classList.toggle('hide-done', !showDone);
     $('#board').innerHTML = C.STATUSES.map(s =>
       '<section class="col glass" data-status="' + s + '">' +
       '<div class="col-head"><span class="col-dot"></span><span class="col-title">' + STATUS_LABEL[s] + '</span>' +
@@ -148,7 +150,12 @@
       gBtn('all', '全部', allVisible.length) +
       state.groups.map(g => gBtn(g, esc(g), gCount(g))).join('') +
       (gCount('') ? gBtn('', '未分组', gCount('')) : '') +
-      '<button class="group-chip add" id="addGroupBtn">＋ 分组</button>';
+      '<button class="group-chip add" id="addGroupBtn">＋ 分组</button>' +
+      '<span class="done-actions">' +
+      '<button class="group-chip" id="toggleDoneBtn">' + (showDone ? '隐藏已完成' : '显示已完成') + '</button>' +
+      (allVisible.some(t => t.status === 'done')
+        ? '<button class="group-chip" id="clearDoneBtn">清空已完成</button>' : '') +
+      '</span>';
     const today = todayStr(0);
     const overdue = allVisible.filter(t => t.due && t.due < today && t.status !== 'done').length;
     const dueToday = allVisible.filter(t => t.due === today && t.status !== 'done').length;
@@ -409,6 +416,32 @@
   });
   $('#search').addEventListener('input', e => { query = e.target.value.trim(); render(); });
   $('#groupBar').addEventListener('click', e => {
+    if (e.target.closest('#toggleDoneBtn')) {
+      showDone = !showDone;
+      localStorage.setItem('todoflow.showDone', showDone ? '1' : '0');
+      render();
+      return;
+    }
+    const clearBtn = e.target.closest('#clearDoneBtn');
+    if (clearBtn) {
+      const done = state.tasks.filter(t => t.status === 'done' && !t.deletedAt);
+      if (!done.length) { toast('没有已完成待办'); return; }
+      if (!clearBtn.classList.contains('armed')) {
+        clearBtn.classList.add('armed');
+        clearBtn.textContent = '确认清空 ' + done.length + ' 条？';
+        setTimeout(() => render(), 3000);
+        return;
+      }
+      const now = Date.now();
+      for (const t of done) {
+        if (t.demo) t.deletedAt = now; // demo hard-removed below
+        else { t.deletedAt = now; t.updatedAt = now; }
+      }
+      state.tasks = state.tasks.filter(t => !t.demo || !t.deletedAt);
+      touch(); render();
+      toast('已清空 ' + done.length + ' 条已完成');
+      return;
+    }
     if (e.target.closest('#addGroupBtn')) {
       const name = (prompt('新分组名称') || '').trim().slice(0, 20);
       if (!name) return;
