@@ -464,7 +464,9 @@
     }
   }
   function buildPackage(tasks) {
-    return { app: 'todoflow', version: 1, exportedAt: Date.now(), deviceId: state.deviceId, tasks, groups: state.groups };
+    // demo tasks never leave this device
+    return { app: 'todoflow', version: 1, exportedAt: Date.now(), deviceId: state.deviceId,
+      tasks: tasks.filter(t => !t.demo), groups: state.groups };
   }
 
   async function syncNow(reason) {
@@ -483,17 +485,24 @@
         remoteExists = true;
         const envelope = await res.json();
         const pkg = await C.decryptPackage(envelope, settings.key);
-        remoteTasks = pkg.tasks;
+        remoteTasks = pkg.tasks.filter(t => !(t && t.demo));
         remoteGroups = pkg.groups || [];
       } else if (res.status === 401 || res.status === 403) {
         throw new Error('WebDAV 认证失败：检查用户名和应用密码');
       } else if (res.status !== 404) {
         throw new Error('WebDAV 读取失败（HTTP ' + res.status + '）');
       }
-      const merged = C.pruneTombstones(C.mergeTasks(state.tasks, remoteTasks));
+      let merged = C.pruneTombstones(C.mergeTasks(state.tasks, remoteTasks));
+      // joining existing cloud data: drop local demo tasks so they don't mix with real ones
+      let demoRemoved = 0;
+      if (remoteExists) {
+        const before = merged.length;
+        merged = merged.filter(t => !t.demo);
+        demoRemoved = before - merged.length;
+      }
       const mergedGroups = C.mergeGroups(state.groups, remoteGroups);
       const needUpload = !remoteExists || state.dirty ||
-        C.tasksFingerprint(merged) !== C.tasksFingerprint(remoteTasks.map(C.normalizeTask).filter(Boolean)) ||
+        C.tasksFingerprint(merged.filter(t => !t.demo)) !== C.tasksFingerprint(remoteTasks.map(C.normalizeTask).filter(Boolean)) ||
         JSON.stringify(mergedGroups) !== JSON.stringify(C.mergeGroups(remoteGroups, []));
       if (needUpload) {
         await ensureParentDir();
@@ -506,7 +515,7 @@
       state.dirty = false;
       state.lastSyncAt = Date.now();
       save(); render();
-      if (reason === 'manual') toast('同步完成 ✓');
+      if (reason === 'manual') toast(demoRemoved ? '同步完成，已清除本地演示数据 ' + demoRemoved + ' 条 ✓' : '同步完成 ✓');
     } catch (e) {
       syncError = e.message || String(e);
       if (reason === 'manual') toast(syncError);
@@ -709,7 +718,7 @@
       const envelope = JSON.parse(await file.text());
       const pkg = await C.decryptPackage(envelope, settings.key);
       const before = C.visibleTasks(state.tasks).length;
-      state.tasks = C.pruneTombstones(C.mergeTasks(state.tasks, pkg.tasks));
+      state.tasks = C.pruneTombstones(C.mergeTasks(state.tasks, pkg.tasks.filter(t => !(t && t.demo))));
       state.groups = C.mergeGroups(state.groups, pkg.groups || []);
       touch(); render();
       toast('导入合并完成：' + before + ' → ' + C.visibleTasks(state.tasks).length + ' 条');
@@ -720,9 +729,9 @@
     touch(); render(); toast('演示数据已载入');
   });
   $('#sClearDemo').addEventListener('click', () => {
-    const now = Date.now();
-    let n = 0;
-    for (const t of state.tasks) if (t.demo && !t.deletedAt) { t.deletedAt = now; t.updatedAt = now; n++; }
+    const before = state.tasks.length;
+    state.tasks = state.tasks.filter(t => !t.demo);
+    const n = before - state.tasks.length;
     touch(); render(); toast(n ? '已清除 ' + n + ' 条演示数据' : '没有演示数据');
   });
 
