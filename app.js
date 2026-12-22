@@ -558,16 +558,28 @@
     }
   }
   function fillSettingsForm() {
-    fillSettingsForm();
-    renderConfigVisibility();
-  }
-  function openSettings() {
     $('#sUrl').value = settings.url;
     $('#sUser').value = settings.user;
     $('#sPass').value = settings.pass;
     $('#sKey').value = settings.key;
     $('#sPath').value = settings.path;
     $('#sAuto').checked = !!settings.auto;
+  }
+  let configStringCache = { fingerprint: '', text: '' };
+  async function refreshConfigString() {
+    if (!configured()) return '';
+    const { verified, ...config } = settings;
+    const fingerprint = JSON.stringify(config);
+    if (configStringCache.fingerprint !== fingerprint) {
+      configStringCache = { fingerprint, text: await C.encryptConfig(config, settings.key) };
+    }
+    $('#cfgText').value = configStringCache.text;
+    return configStringCache.text;
+  }
+  function openSettings() {
+    fillSettingsForm();
+    renderConfigVisibility();
+    refreshConfigString();
     $('#sStatus').textContent = state.lastSyncAt
       ? '上次同步：' + new Date(state.lastSyncAt).toLocaleString('zh-CN') + '。凭据只保存在本机浏览器。'
       : '凭据只保存在本机浏览器，不上传到本站任何服务器（本站没有服务器）。';
@@ -596,6 +608,7 @@
         settings.verified = true;
         saveSettings();
         renderConfigVisibility();
+        refreshConfigString();
         toast(res.status === 200 ? '连接正常，配置已隐藏 ✓' : '连接正常，首次同步会创建数据，配置已隐藏 ✓');
         return true;
       }
@@ -614,22 +627,30 @@
     if (!configured()) { toast('地址、用户名、加密口令都要填'); return; }
     await syncNow('manual');
   });
-  $('#sGenConfig').addEventListener('click', async () => {
+  async function exportConfig() {
     if (!$('#configForm').hidden) readSettings();
-    if (!configured()) { toast('先填好 WebDAV 配置再生成'); return; }
+    if (!configured()) { toast('先填好 WebDAV 配置再导出'); return; }
     try {
-      const { verified, ...config } = settings;
-      const text = await C.encryptConfig(config, settings.key);
-      const box = $('#cfgText');
-      box.value = text;
-      box.select();
-      try { await navigator.clipboard.writeText(text); toast('加密配置串已生成并复制 ✓'); }
-      catch (e) { toast('已生成，长按或 Ctrl+C 复制'); }
+      const text = await refreshConfigString();
+      await copyText(text, '配置已导出并复制，去另一台设备点「导入配置」');
     } catch (e) { toast(e.message); }
-  });
+  }
+  $('#sGenConfig').addEventListener('click', exportConfig);
+  $('#sExportConfig2').addEventListener('click', exportConfig);
   $('#sImportConfig').addEventListener('click', async () => {
     const pass = $('#cfgPass').value;
-    if (!pass) { toast('先填加密口令（生成配置串的那台设备上用的）'); $('#cfgPass').focus(); return; }
+    if (!pass) { toast('先填加密口令'); $('#cfgPass').focus(); return; }
+    // auto-read clipboard; fall back to whatever is pasted in the box
+    try {
+      const clip = await navigator.clipboard.readText();
+      const m = clip && clip.match(/TFDAV1\.[A-Za-z0-9_-]+/);
+      if (m) $('#cfgText').value = m[0];
+    } catch (e) { /* clipboard permission denied: use pasted text */ }
+    if (!$('#cfgText').value.trim()) {
+      toast('剪切板里没有配置串，长按粘贴到框里再点导入');
+      $('#cfgText').focus();
+      return;
+    }
     try {
       const config = await C.decryptConfig($('#cfgText').value, pass);
       settings = {
@@ -646,12 +667,13 @@
       renderConfigVisibility();
       renderSync();
       toast('配置已导入，正在测试连接…');
-      if (await testConnection()) toast('导入成功，连接正常，配置已隐藏 ✓');
+      if (await testConnection()) { refreshConfigString(); toast('导入成功，连接正常，配置已隐藏 ✓'); }
     } catch (e) { toast(e.message || '导入失败'); }
   });
-  $('#sSave').addEventListener('click', () => {
+  $('#sSave').addEventListener('click', async () => {
     readSettings();
-    toast('配置已保存到本机');
+    await refreshConfigString();
+    toast('配置已保存，加密串已自动生成');
   });
   $('#sSync').addEventListener('click', async () => {
     readSettings();

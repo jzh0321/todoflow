@@ -1,6 +1,6 @@
 /* TodoFlow service worker: cache the app shell so the PWA opens offline.
    Data itself lives in localStorage; WebDAV traffic is never cached. */
-const CACHE = 'todoflow-shell-v1';
+const CACHE = 'todoflow-shell-v2';
 const SHELL = [
   '.',
   'index.html',

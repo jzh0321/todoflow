@@ -312,6 +312,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
       <div class="masked" id="configMasked"></div>
       <div class="btn-row" style="margin:11px 0 0">
         <button class="pill-btn" id="sEditConfig">修改配置</button>
+        <button class="pill-btn btn-save" id="sExportConfig2">导出配置</button>
         <button class="pill-btn primary" id="sSync2">立即同步</button>
       </div>
     </div>
@@ -331,14 +332,14 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
       <button class="pill-btn primary btn-sync" id="sSync">立即同步</button>
     </div>
     </div>
-    <div class="field"><label>加密配置串（快速导入 / 导出 WebDAV 配置）</label>
-      <textarea id="cfgText" placeholder="TFDAV1.… 生成后复制到另一台设备粘贴导入；含密码，请当密码保管"></textarea>
+    <div class="field"><label>配置导入 / 导出</label>
+      <textarea id="cfgText" placeholder="加密配置串会自动生成在这里；导入时也可长按粘贴"></textarea>
       <div class="cfg-row">
-        <input type="password" id="cfgPass" placeholder="导入时填加密口令（生成不用填）">
-        <button class="pill-btn btn-save" id="sGenConfig">生成并复制</button>
-        <button class="pill-btn primary" id="sImportConfig">导入并测试</button>
+        <input type="password" id="cfgPass" placeholder="导入时填加密口令">
+        <button class="pill-btn btn-save" id="sGenConfig">导出配置</button>
+        <button class="pill-btn primary" id="sImportConfig">导入配置</button>
       </div>
-      <p class="hint">配置串用你的加密口令加密；导入时填同一个加密口令。不要把配置串和口令放在一起发。</p>
+      <p class="hint">导出自动生成加密串并复制；导入自动读取剪切板，填加密口令即可。配置串请当密码保管。</p>
     </div>
     <div class="field"><label>加密包中转（CORS 不通时的兜底）</label>
       <div class="btn-row">
