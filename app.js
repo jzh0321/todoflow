@@ -541,9 +541,17 @@
         const put = await davFetch('PUT', JSON.stringify(envelope), reason === 'hide');
         if (!put.ok) throw new Error('WebDAV 上传失败（HTTP ' + put.status + '）');
       }
-      state.tasks = merged;
-      state.groups = mergedGroups;
-      state.dirty = false;
+      // edits made while sync was in flight must survive: re-merge current
+      // local state over the sync snapshot instead of overwriting it
+      let finalTasks = C.pruneTombstones(C.mergeTasks(state.tasks, merged));
+      if (remoteExists) finalTasks = finalTasks.filter(t => !t.demo);
+      const finalGroups = C.mergeGroups(state.groups, mergedGroups);
+      state.tasks = finalTasks;
+      state.groups = finalGroups;
+      state.dirty =
+        C.tasksFingerprint(finalTasks.filter(t => !t.demo)) !==
+          C.tasksFingerprint(merged.filter(t => !t.demo)) ||
+        JSON.stringify(finalGroups) !== JSON.stringify(mergedGroups);
       state.lastSyncAt = Date.now();
       save(); render();
       if (reason === 'manual') toast(demoRemoved ? '同步完成，已清除本地演示数据 ' + demoRemoved + ' 条 ✓' : '同步完成 ✓');
