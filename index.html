@@ -19,6 +19,11 @@
   --radius:22px; --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{max-width:100%;overflow-x:hidden}
+.wrap,.topbar,.quick,.groups,.tabs,.board,.col,.col-list,.card,.sheet{max-width:100%}
+.wrap>*,.board>*,.col-list>*{min-width:0}
+input,textarea,button,select{max-width:100%}
+.card-title,.card-note,.note-box,.masked{overflow-wrap:anywhere}
 html,body{margin:0;padding:0}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
@@ -276,6 +281,33 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
     box-shadow:0 -1px 0 rgba(120,90,60,.1)}
   .settings-actions{flex-wrap:wrap}
   .btn-save,.btn-sync{flex:1;padding:13px 10px}
+  /* hard one-screen width: nothing may exceed the viewport */
+  .wrap{width:100vw;overflow:hidden}
+  .wrap>*{min-width:0;max-width:100%}
+  .topbar,.quick,.groups,.tabs,.board{width:100%}
+  .logo{min-width:0;overflow:hidden}
+  #syncBtn{flex:none;padding:7px 6px}
+  .quick-row{min-width:0}
+  .quick input[type=text]{min-width:0;flex:1 1 0}
+  .quick .add{flex:none;padding:0 14px}
+  .board{grid-template-columns:minmax(0,1fr)}
+  .col,.col-list,.card{width:100%;min-width:0}
+  .card-main{min-width:0}
+  .card-body{flex:1 1 0;min-width:0}
+  .chip{max-width:100%}
+  .chip.link{max-width:150px}
+  .scrim{overflow:hidden}
+  .sheet{width:100vw;max-width:100vw;overflow-x:hidden}
+  .sheet>*{min-width:0;max-width:100%}
+  .field,.field-row,.cfg-row,.btn-row,.settings-actions,.seg,.due-quick{max-width:100%}
+  .field-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .field input,.field textarea{width:100%;min-width:0}
+  .seg button{flex:1 1 28%;min-width:0;padding:8px 4px}
+  .due-quick button{min-width:0}
+  .cfg-row input{flex:1 1 120px;min-width:0}
+  .cfg-row .pill-btn{flex:1 1 0;min-width:0;padding:12px 6px}
+  .btn-row .pill-btn{min-width:0}
+  .config-summary .btn-row .pill-btn{flex:1 1 0;padding:10px 6px}
 }
 @media(max-width:980px) and (min-width:761px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
