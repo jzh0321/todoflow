@@ -231,6 +231,11 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
   .board.hide-done{grid-template-columns:repeat(2,minmax(0,1fr))}
   .board.hide-done .col[data-status=done]{display:none}
 }
+.aux-section{border-top:1.5px dashed rgba(150,140,170,.4);margin-top:18px;padding-top:16px}
+.aux-section .field label{color:rgba(111,106,125,.75);font-weight:600}
+.pill-btn.weak{background:transparent;border-color:rgba(150,140,170,.35);box-shadow:none;
+  color:var(--muted);font-size:13px;font-weight:600;padding:9px 16px}
+.pill-btn.weak:hover{background:rgba(255,255,255,.45);color:var(--ink)}
 .switch-row{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600;padding:4px 2px 14px}
 .switch-row input{width:20px;height:20px;accent-color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-b));transform:translate(-50%,80px);z-index:80;
@@ -413,23 +418,24 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
       <textarea id="cfgText" placeholder="加密配置串会自动生成在这里；导入时也可长按粘贴"></textarea>
       <div class="cfg-row">
         <input type="password" id="cfgPass" class="key-input" placeholder="🔑 导入时填加密口令">
-        <button class="pill-btn btn-save" id="sGenConfig">导出配置</button>
         <button class="pill-btn primary" id="sImportConfig">导入配置</button>
       </div>
-      <p class="hint">导出自动生成加密串并复制；导入自动读取剪切板，填加密口令即可。配置串请当密码保管。</p>
+      <p class="hint">导入自动读取剪切板，填加密口令即可；导出在上方已连接摘要卡。配置串请当密码保管。</p>
     </div>
+    <div class="aux-section">
     <div class="field"><label>加密包中转（CORS 不通时的兜底）</label>
       <div class="btn-row">
-        <button class="pill-btn" id="sExport">导出加密包</button>
-        <button class="pill-btn" id="sImportBtn">导入加密包合并</button>
+        <button class="pill-btn weak" id="sExport">导出加密包</button>
+        <button class="pill-btn weak" id="sImportBtn">导入加密包合并</button>
         <input type="file" id="sImport" accept=".json,.enc,application/json" hidden>
       </div>
     </div>
     <div class="field"><label>演示数据</label>
       <div class="btn-row">
-        <button class="pill-btn" id="sDemo">载入演示数据</button>
-        <button class="pill-btn" id="sClearDemo">清除演示数据</button>
+        <button class="pill-btn weak" id="sDemo">载入演示数据</button>
+        <button class="pill-btn weak" id="sClearDemo">清除演示数据</button>
       </div>
+    </div>
     </div>
     <p class="hint" id="sStatus">凭据只保存在本机浏览器，不上传到本站任何服务器（本站没有服务器）。</p>
   </div>

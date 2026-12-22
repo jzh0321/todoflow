@@ -553,6 +553,12 @@
           C.tasksFingerprint(merged.filter(t => !t.demo)) ||
         JSON.stringify(finalGroups) !== JSON.stringify(mergedGroups);
       state.lastSyncAt = Date.now();
+      if (!settings.verified) {
+        settings.verified = true;
+        saveSettings();
+        renderConfigVisibility();
+        refreshConfigString();
+      }
       save(); render();
       if (reason === 'manual') toast(demoRemoved ? '同步完成，已清除本地演示数据 ' + demoRemoved + ' 条 ✓' : '同步完成 ✓');
     } catch (e) {
@@ -597,10 +603,14 @@
     $('#configForm').hidden = collapsed;
     if (collapsed) {
       let host = settings.url;
-      try { host = new URL(settings.url).host; } catch (e) {}
+      try { host = new URL(settings.url).hostname; } catch (e) {}
+      const hostParts = host.split('.');
+      const maskedHost = hostParts.length > 1
+        ? hostParts[0].slice(0, 2) + '•••.' + hostParts[hostParts.length - 1]
+        : host.slice(0, 2) + '•••';
       const maskedUser = settings.user ? settings.user[0] + '•••' : '•••';
       $('#configMasked').innerHTML =
-        '服务器 <b>' + esc(host) + '</b> · 路径 <b>' + esc(settings.path) + '</b><br>' +
+        '服务器 <b>' + esc(maskedHost) + '</b> · 路径 <b>' + esc(settings.path) + '</b><br>' +
         '用户名 <b>' + esc(maskedUser) + '</b> · 应用密码 <b>••••••</b> · 加密口令 <b>••••••</b>' +
         (settings.auto ? ' · 低频自动同步开' : ' · 自动同步关');
     }
@@ -683,7 +693,6 @@
       await copyText(text, '配置已导出并复制，去另一台设备点「导入配置」');
     } catch (e) { toast(e.message); }
   }
-  $('#sGenConfig').addEventListener('click', exportConfig);
   $('#sExportConfig2').addEventListener('click', exportConfig);
   $('#sImportConfig').addEventListener('click', async () => {
     const pass = $('#cfgPass').value;
