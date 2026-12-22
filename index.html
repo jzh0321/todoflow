@@ -160,6 +160,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 @keyframes rise{from{transform:translateY(46px);opacity:.4}}
 @media(min-width:761px){.scrim{align-items:center;padding:22px}.sheet{border-radius:28px}}
 .sheet-head{display:flex;align-items:center;gap:10px;position:sticky;top:-20px;z-index:6;
+  width:calc(100% + 40px);max-width:none;
   margin:-20px -20px 14px;padding:20px 20px 12px;border-radius:28px 28px 0 0;
   background:linear-gradient(180deg,rgba(255,252,248,.96),rgba(255,252,248,.88));
   -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
@@ -252,7 +253,13 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
   .quick input[type=text]{padding:13px 14px;font-size:16px}
   .quick .add{padding:0 16px;font-size:15px}
   .hint{display:none}
-  .groups{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;flex:none}
+  .groups{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px 2px 4px;flex:none;
+    -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .groups>*{flex:none}
+  .group-chip{flex:none}
+  .done-actions{margin-left:6px;flex:none}
+  .due-note{flex:none}
+  body.hide-done .tabs button[data-tab-btn=done]{display:none}
   .groups::-webkit-scrollbar{display:none}
   .tabs{display:flex;flex:none;margin-top:10px}
   .board{grid-template-columns:1fr;margin-top:10px;flex:1;min-height:0}
@@ -269,12 +276,12 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
   .grip{display:none}
   .foot{display:none}
   .sheet{width:100%;max-height:100dvh;border-radius:24px 24px 0 0;padding:16px 16px calc(14px + var(--safe-b))}
-  .sheet-head{top:-16px;margin:-16px -16px 12px;padding:16px 16px 10px}
+  .sheet-head{top:-16px;width:calc(100% + 32px);max-width:none;margin:-16px -16px 12px;padding:16px 16px 10px}
   .field{margin-bottom:11px}
   .field input[type=text],.field input[type=url],.field input[type=password],.field input[type=date],.field textarea{font-size:16px;padding:11px 13px}
   .field textarea{min-height:58px}
   .seg button{padding:8px 9px;font-size:13px}
-  .sheet-foot{position:sticky;bottom:calc(-14px - var(--safe-b));margin:14px -16px calc(-14px - var(--safe-b));
+  .sheet-foot{position:sticky;bottom:calc(-14px - var(--safe-b));width:calc(100% + 32px);max-width:none;margin:14px -16px calc(-14px - var(--safe-b));
     padding:12px 16px calc(14px + var(--safe-b));z-index:6;
     background:linear-gradient(180deg,rgba(255,252,248,.88),rgba(255,252,248,.97));
     -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);

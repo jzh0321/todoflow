@@ -130,6 +130,8 @@
     const byStatus = {};
     for (const s of C.STATUSES) byStatus[s] = C.sortTasks(list.filter(t => t.status === s));
     $('#board').classList.toggle('hide-done', !showDone);
+    document.body.classList.toggle('hide-done', !showDone);
+    if (!showDone && document.body.dataset.tab === 'done') document.body.dataset.tab = 'todo';
     $('#board').innerHTML = C.STATUSES.map(s =>
       '<section class="col glass" data-status="' + s + '">' +
       '<div class="col-head"><span class="col-dot"></span><span class="col-title">' + STATUS_LABEL[s] + '</span>' +
@@ -420,18 +422,14 @@
       showDone = !showDone;
       localStorage.setItem('todoflow.showDone', showDone ? '1' : '0');
       render();
+      toast(showDone ? '已显示已完成' : '已隐藏已完成');
       return;
     }
     const clearBtn = e.target.closest('#clearDoneBtn');
     if (clearBtn) {
       const done = state.tasks.filter(t => t.status === 'done' && !t.deletedAt);
       if (!done.length) { toast('没有已完成待办'); return; }
-      if (!clearBtn.classList.contains('armed')) {
-        clearBtn.classList.add('armed');
-        clearBtn.textContent = '确认清空 ' + done.length + ' 条？';
-        setTimeout(() => render(), 3000);
-        return;
-      }
+      if (!confirm('清空全部 ' + done.length + ' 条已完成待办？删除会同步到各设备。')) return;
       const now = Date.now();
       for (const t of done) {
         if (t.demo) t.deletedAt = now; // demo hard-removed below
