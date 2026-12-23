@@ -67,6 +67,49 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
+  /* custom confirm / prompt — never window.confirm / window.prompt */
+  let dialogResolve = null;
+  function closeDialog(value) {
+    $('#dialogScrim').classList.remove('open');
+    if (dialogResolve) { const r = dialogResolve; dialogResolve = null; r(value); }
+  }
+  function openDialog({ title, message, okText, input, placeholder }) {
+    return new Promise(resolve => {
+      dialogResolve = resolve;
+      $('#dialogTitle').textContent = title;
+      $('#dialogMsg').textContent = message || '';
+      $('#dialogMsg').hidden = !message;
+      const inp = $('#dialogInput');
+      inp.hidden = !input;
+      inp.value = '';
+      inp.placeholder = placeholder || '';
+      $('#dialogOk').textContent = okText || '确定';
+      $('#dialogScrim').classList.add('open');
+      if (input) setTimeout(() => inp.focus(), 60);
+    });
+  }
+  function askConfirm(title, message, okText) {
+    return openDialog({ title, message, okText }).then(v => v === true);
+  }
+  function askPrompt(title, placeholder) {
+    return openDialog({ title, okText: '确定', input: true, placeholder });
+  }
+  $('#dialogOk').addEventListener('click', () => {
+    const inp = $('#dialogInput');
+    closeDialog(inp.hidden ? true : inp.value);
+  });
+  $('#dialogCancel').addEventListener('click', () => closeDialog(null));
+  $('#dialogScrim').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeDialog(null);
+  });
+  $('#dialogInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); closeDialog(e.target.value); }
+    if (e.key === 'Escape') closeDialog(null);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('#dialogScrim').classList.contains('open')) closeDialog(null);
+  });
+
   /* ---------------- demo data ---------------- */
   function demoTasks() {
     const now = Date.now();
@@ -417,7 +460,7 @@
     toast('已添加');
   });
   $('#search').addEventListener('input', e => { query = e.target.value.trim(); render(); });
-  $('#groupBar').addEventListener('click', e => {
+  $('#groupBar').addEventListener('click', async e => {
     if (e.target.closest('#toggleDoneBtn')) {
       showDone = !showDone;
       localStorage.setItem('todoflow.showDone', showDone ? '1' : '0');
@@ -429,7 +472,9 @@
     if (clearBtn) {
       const done = state.tasks.filter(t => t.status === 'done' && !t.deletedAt);
       if (!done.length) { toast('没有已完成待办'); return; }
-      if (!confirm('清空全部 ' + done.length + ' 条已完成待办？删除会同步到各设备。')) return;
+      const ok = await askConfirm('清空已完成',
+        '清空全部 ' + done.length + ' 条已完成待办？删除会同步到各设备。', '清空');
+      if (!ok) return;
       const now = Date.now();
       for (const t of done) {
         if (t.demo) t.deletedAt = now; // demo hard-removed below
@@ -441,7 +486,7 @@
       return;
     }
     if (e.target.closest('#addGroupBtn')) {
-      const name = (prompt('新分组名称') || '').trim().slice(0, 20);
+      const name = ((await askPrompt('新建分组', '分组名称')) || '').trim().slice(0, 20);
       if (!name) return;
       if (state.groups.includes(name)) { toast('分组已存在'); return; }
       state.groups = C.mergeGroups(state.groups, [name]);

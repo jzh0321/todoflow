@@ -238,6 +238,22 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 .pill-btn.weak:hover{background:rgba(255,255,255,.45);color:var(--ink)}
 .switch-row{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600;padding:4px 2px 14px}
 .switch-row input{width:20px;height:20px;accent-color:var(--accent)}
+/* custom confirm / prompt dialog (no window.confirm/prompt) */
+.dialog-scrim{position:fixed;inset:0;z-index:90;background:rgba(40,30,60,.38);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}
+.dialog-scrim.open{display:flex}
+.dialog{width:min(400px,100%);border-radius:24px;padding:22px;
+  background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.82));
+  border:1px solid rgba(255,255,255,.8);box-shadow:0 24px 60px rgba(60,30,80,.3),inset 0 1px 0 #fff;
+  animation:rise .22s cubic-bezier(.2,.9,.3,1.2)}
+.dialog h3{margin:0 0 8px;font-size:17px}
+.dialog p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+.dialog input{width:100%;margin-top:14px;border:1.5px solid rgba(217,35,35,.45);background:rgba(255,255,255,.85);
+  border-radius:14px;padding:12px 14px;font-size:16px;outline:0;color:var(--ink);font-family:inherit}
+.dialog input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,106,61,.18)}
+.dialog-actions{display:flex;gap:10px;margin-top:20px}
+.dialog-actions .pill-btn{flex:1;padding:13px 10px;font-size:15px}
+.dialog-actions .cancel{background:transparent;border-color:rgba(150,140,170,.4);box-shadow:none;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-b));transform:translate(-50%,80px);z-index:80;
   padding:12px 20px;border-radius:999px;font-size:14px;font-weight:650;max-width:92vw;text-align:center;
   background:linear-gradient(150deg,rgba(255,255,255,.92),rgba(255,255,255,.75));
@@ -441,6 +457,17 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
   </div>
 </div>
 
+<div class="dialog-scrim" id="dialogScrim" role="dialog" aria-modal="true">
+  <div class="dialog">
+    <h3 id="dialogTitle"></h3>
+    <p id="dialogMsg"></p>
+    <input type="text" id="dialogInput" hidden autocomplete="off" enterkeyhint="done">
+    <div class="dialog-actions">
+      <button class="pill-btn cancel" id="dialogCancel">取消</button>
+      <button class="pill-btn primary" id="dialogOk">确定</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <script src="core.js"></script>
 <script src="app.js"></script>
