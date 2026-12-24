@@ -225,13 +225,6 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 .cfg-row input{flex:1 1 160px;min-width:0}
 .btn-sync{padding:14px 34px;font-size:16px;font-weight:800;
   box-shadow:0 14px 30px rgba(217,35,35,.38),inset 0 1px 0 rgba(255,255,255,.55)}
-/* encryption passphrase: same distinct style in both places */
-.field.key-field label{color:#92400e}
-.field.key-field input,.cfg-row input.key-input{
-  border:1.5px solid rgba(245,158,11,.75)!important;
-  background:linear-gradient(150deg,rgba(254,243,199,.9),rgba(255,251,235,.7))!important;
-  font-weight:650;letter-spacing:.4px}
-.field.key-field input:focus,.cfg-row input.key-input:focus{
   border-color:#f59e0b!important;box-shadow:0 0 0 4px rgba(245,158,11,.22)}
 .done-actions{margin-left:auto;display:inline-flex;gap:8px;align-items:center}
 .done-actions .group-chip{padding:7px 12px;font-size:12.5px}
@@ -412,7 +405,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
   <div class="sheet" role="dialog" aria-modal="true" aria-label="同步与设置">
     <div class="sheet-head"><h2>WebDAV 加密同步</h2><button class="x" data-close="settingsScrim" aria-label="关闭">✕</button></div>
     <div class="note-box">
-      数据在本机明文使用，上传前用<b>加密口令</b>做 PBKDF2 + AES-256-GCM 加密，WebDAV 服务器只见密文。
+      数据在本机明文使用，上传前用<b>内置密钥</b>做 PBKDF2 + AES-256-GCM 加密，WebDAV 服务器只见密文；不用填口令，导出配置给别人就是同一份数据。
       低频同步：<b>打开时拉取、切后台时上传、手动立即同步</b>，改数据不频繁联网。
       浏览器直连要求 WebDAV 服务允许跨域（CORS）；坚果云等公有 WebDAV 通常不允许，测试连接会明确提示，
       那时可用下方<b>导出/导入加密包</b>中转，或把本站与自建 WebDAV（Nextcloud / Alist / NAS）放同域反代。
@@ -432,7 +425,6 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
       <div class="field"><label>用户名</label><input type="text" id="sUser" autocomplete="username" placeholder="WebDAV 用户名"></div>
       <div class="field"><label>应用密码</label><input type="password" id="sPass" autocomplete="current-password" placeholder="应用专用密码"></div>
     </div>
-    <div class="field key-field"><label>🔑 加密口令（各设备必须一致，忘了无法恢复云端数据）</label><input type="password" id="sKey" placeholder="自己定的口令，与 WebDAV 密码分开"></div>
     <div class="field"><label>云端文件路径</label><input type="text" id="sPath" placeholder="todoflow/todoflow.enc.json"></div>
     <label class="switch-row"><input type="checkbox" id="sAuto"> 低频自动同步（打开拉取 · 切后台上传）</label>
     <div class="settings-actions">
@@ -445,10 +437,9 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
     <div class="field"><label>配置导入 / 导出</label>
       <textarea id="cfgText" placeholder="加密配置串会自动生成在这里；导入时也可长按粘贴"></textarea>
       <div class="cfg-row">
-        <input type="password" id="cfgPass" class="key-input" placeholder="🔑 导入时填加密口令">
         <button class="pill-btn primary" id="sImportConfig">导入配置</button>
       </div>
-      <p class="hint">导入自动读取剪切板，填加密口令即可；导出在上方已连接摘要卡。配置串请当密码保管。</p>
+      <p class="hint">导入自动读取剪切板，一键导入不用口令；导出在上方已连接摘要卡。配置串含 WebDAV 密码，请当密码保管。</p>
     </div>
     <div class="aux-section">
     <div class="field"><label>加密包中转（CORS 不通时的兜底）</label>

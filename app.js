@@ -15,6 +15,9 @@
     return GROUP_PALETTE[h % GROUP_PALETTE.length];
   }
   const DATA_KEY = 'todoflow.data.v1';
+  // built-in encryption key: everyone opens and uses directly, no passphrase;
+  // data is still encrypted before upload, config export carries the same data
+  const BUILTIN_KEY = 'todoflow-builtin-key-v1-7f3a9c51e8b24d06a1f5c9e37b820d64';
   const SETTINGS_KEY = 'todoflow.settings.v1';
 
   /* ---------------- state ---------------- */
@@ -26,7 +29,8 @@
   state.groups = C.mergeGroups(state.groups, []);
   if (!state.deviceId) state.deviceId = C.uid();
   state.tasks = (state.tasks || []).map(C.normalizeTask).filter(Boolean);
-  let settings = load(SETTINGS_KEY, { url: '', user: '', pass: '', key: '', path: 'todoflow/todoflow.enc.json', auto: true, verified: false });
+  let settings = load(SETTINGS_KEY, { url: '', user: '', pass: '', path: 'todoflow/todoflow.enc.json', auto: true, verified: false });
+  settings.key = BUILTIN_KEY;
   let query = '';
   let showDone = localStorage.getItem('todoflow.showDone') !== '0';
   let groupFilter = 'all'; // 'all' | '' (未分组) | group name
@@ -213,7 +217,7 @@
     bindCards();
     renderSync();
   }
-  function configured() { return !!(settings.url && settings.user && settings.key); }
+  function configured() { return !!(settings.url && settings.user); }
   function renderSync() {
     const dot = $('#syncDot'), label = $('#syncLabel');
     if (syncBusy) { dot.className = 'sync-dot busy'; label.textContent = '同步中…'; return; }
@@ -428,7 +432,7 @@
   // Enter saves in settings too (except config-string textarea)
   $('#settingsScrim').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing) return;
-    if (e.target.tagName === 'TEXTAREA' || e.target.id === 'cfgPass') return;
+    if (e.target.tagName === 'TEXTAREA') return;
     if (!$('#configForm').hidden) { e.preventDefault(); $('#sSave').click(); }
   });
   $('#fDelete').addEventListener('click', () => {
@@ -548,7 +552,7 @@
   async function syncNow(reason) {
     if (syncBusy) return;
     if (!configured()) {
-      if (reason === 'manual') { openSettings(); toast('先填 WebDAV 地址、用户名和加密口令'); }
+      if (reason === 'manual') { openSettings(); toast('先填 WebDAV 地址和用户名'); }
       return;
     }
     syncBusy = true; syncError = ''; renderSync();
@@ -656,7 +660,7 @@
       const maskedUser = settings.user ? settings.user[0] + '•••' : '•••';
       $('#configMasked').innerHTML =
         '服务器 <b>' + esc(maskedHost) + '</b> · 路径 <b>' + esc(settings.path) + '</b><br>' +
-        '用户名 <b>' + esc(maskedUser) + '</b> · 应用密码 <b>••••••</b> · 加密口令 <b>••••••</b>' +
+        '用户名 <b>' + esc(maskedUser) + '</b> · 应用密码 <b>••••••</b>' +
         (settings.auto ? ' · 低频自动同步开' : ' · 自动同步关');
     }
   }
@@ -664,14 +668,13 @@
     $('#sUrl').value = settings.url;
     $('#sUser').value = settings.user;
     $('#sPass').value = settings.pass;
-    $('#sKey').value = settings.key;
     $('#sPath').value = settings.path;
     $('#sAuto').checked = !!settings.auto;
   }
   let configStringCache = { fingerprint: '', text: '' };
   async function refreshConfigString() {
     if (!configured()) return '';
-    const { verified, ...config } = settings;
+    const { verified, key, ...config } = settings;
     const fingerprint = JSON.stringify(config);
     if (configStringCache.fingerprint !== fingerprint) {
       configStringCache = { fingerprint, text: await C.encryptConfig(config, settings.key) };
@@ -693,11 +696,11 @@
       url: $('#sUrl').value.trim(),
       user: $('#sUser').value.trim(),
       pass: $('#sPass').value,
-      key: $('#sKey').value,
+      key: BUILTIN_KEY,
       path: $('#sPath').value.trim() || 'todoflow/todoflow.enc.json',
       auto: $('#sAuto').checked,
     };
-    const unchanged = ['url', 'user', 'pass', 'key', 'path'].every(k => settings[k] === next[k]);
+    const unchanged = ['url', 'user', 'pass', 'path'].every(k => settings[k] === next[k]);
     settings = Object.assign(next, { verified: unchanged && !!settings.verified });
     saveSettings();
     renderSync();
@@ -727,7 +730,7 @@
     $('#configForm').hidden = false;
   });
   $('#sSync2').addEventListener('click', async () => {
-    if (!configured()) { toast('地址、用户名、加密口令都要填'); return; }
+    if (!configured()) { toast('地址和用户名都要填'); return; }
     await syncNow('manual');
   });
   async function exportConfig() {
@@ -740,8 +743,6 @@
   }
   $('#sExportConfig2').addEventListener('click', exportConfig);
   $('#sImportConfig').addEventListener('click', async () => {
-    const pass = $('#cfgPass').value;
-    if (!pass) { toast('先填加密口令'); $('#cfgPass').focus(); return; }
     // auto-read clipboard; fall back to whatever is pasted in the box
     try {
       const clip = await navigator.clipboard.readText();
@@ -754,12 +755,12 @@
       return;
     }
     try {
-      const config = await C.decryptConfig($('#cfgText').value, pass);
+      const config = await C.decryptConfig($('#cfgText').value, BUILTIN_KEY);
       settings = {
         url: String(config.url || '').trim(),
         user: String(config.user || '').trim(),
         pass: String(config.pass || ''),
-        key: String(config.key || ''),
+        key: BUILTIN_KEY,
         path: String(config.path || 'todoflow/todoflow.enc.json'),
         auto: config.auto !== false,
         verified: false,
@@ -779,7 +780,7 @@
   });
   $('#sSync').addEventListener('click', async () => {
     readSettings();
-    if (!configured()) { toast('地址、用户名、加密口令都要填'); return; }
+    if (!configured()) { toast('地址和用户名都要填'); return; }
     await syncNow('manual');
     if (!syncError) {
       settings.verified = true;
@@ -790,7 +791,6 @@
   });
   $('#sExport').addEventListener('click', async () => {
     readSettings();
-    if (!settings.key) { toast('先填加密口令，导出包用它加密'); return; }
     const envelope = await C.encryptPackage(buildPackage(C.pruneTombstones(state.tasks)), settings.key);
     const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -806,7 +806,6 @@
     e.target.value = '';
     if (!file) return;
     readSettings();
-    if (!settings.key) { toast('先填加密口令再导入'); return; }
     try {
       const envelope = JSON.parse(await file.text());
       const pkg = await C.decryptPackage(envelope, settings.key);
