@@ -677,7 +677,7 @@
     const { verified, key, ...config } = settings;
     const fingerprint = JSON.stringify(config);
     if (configStringCache.fingerprint !== fingerprint) {
-      configStringCache = { fingerprint, text: await C.encryptConfig(config, settings.key) };
+      configStringCache = { fingerprint, text: await C.encodeConfig(config) };
     }
     $('#cfgText').value = configStringCache.text;
     return configStringCache.text;
@@ -746,7 +746,7 @@
     // auto-read clipboard; fall back to whatever is pasted in the box
     try {
       const clip = await navigator.clipboard.readText();
-      const m = clip && clip.match(/TFDAV1\.[A-Za-z0-9_-]+/);
+      const m = clip && clip.match(/TFDAV2\.[A-Za-z0-9_-]+/);
       if (m) $('#cfgText').value = m[0];
     } catch (e) { /* clipboard permission denied: use pasted text */ }
     if (!$('#cfgText').value.trim()) {
@@ -755,7 +755,7 @@
       return;
     }
     try {
-      const config = await C.decryptConfig($('#cfgText').value, BUILTIN_KEY);
+      const config = await C.decodeConfig($('#cfgText').value);
       settings = {
         url: String(config.url || '').trim(),
         user: String(config.user || '').trim(),
@@ -776,7 +776,7 @@
   $('#sSave').addEventListener('click', async () => {
     readSettings();
     await refreshConfigString();
-    toast('配置已保存，加密串已自动生成');
+    toast('配置已保存，配置串已自动生成');
   });
   $('#sSync').addEventListener('click', async () => {
     readSettings();

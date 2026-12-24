@@ -172,32 +172,91 @@
     return pkg;
   }
 
-  /* WebDAV config as one copyable encrypted string: TFDAV1.<base64url>
-     Encrypted with the data encryption passphrase; import asks for that same passphrase. */
-  function b64urlEncode(str) {
-    return btoa(unescape(encodeURIComponent(str)))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  /* WebDAV config as one copyable string: TFDAV2.<base64url>
+     Same compact scheme as 时衍 SYDAV3: positional JSON array
+     [url, user, pass, path?, auto?], https:// prefix and defaults omitted
+     (default path, auto=true; auto=false writes 0 with "" path placeholder),
+     raw-deflate compressed when shorter, marker byte 0x01 compressed /
+     0x00 raw, Base64URL without padding. Not encrypted: it contains the
+     WebDAV password, treat it as a password. Import accepts TFDAV2 only. */
+  const DEFAULT_CONFIG_PATH = 'todoflow/todoflow.enc.json';
+  function b64urlEncodeBytes(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  function b64urlDecode(str) {
+  function b64urlDecodeBytes(str) {
     const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
-    return decodeURIComponent(escape(atob(b64 + '='.repeat((4 - b64.length % 4) % 4))));
+    const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
   }
-  async function encryptConfig(config, passphrase) {
-    const envelope = await encryptJson(
-      { app: 'todoflow', kind: 'webdav-config', config }, passphrase, 'todoflow-config-enc');
-    return 'TFDAV1.' + b64urlEncode(JSON.stringify(envelope));
+  async function deflateRaw(bytes) {
+    if (typeof CompressionStream === 'undefined') return null;
+    try {
+      const stream = new Blob([bytes]).stream()
+        .pipeThrough(new CompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) { return null; }
   }
-  async function decryptConfig(text, passphrase) {
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('当前浏览器不支持解压配置串，请换新版浏览器导入');
+    }
+    const stream = new Blob([bytes]).stream()
+      .pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function encodeConfig(config) {
+    const url = String((config && config.url) || '').trim();
+    const user = String((config && config.user) || '').trim();
+    if (!url || !user) throw new Error('地址和用户名都要填');
+    const fields = [
+      url.replace(/^https:\/\//i, ''),
+      user,
+      String(config.pass || ''),
+    ];
+    const path = String(config.path || '').trim();
+    const auto = config.auto !== false;
+    if (path && path !== DEFAULT_CONFIG_PATH) fields.push(path);
+    else if (!auto) fields.push(''); // placeholder keeps auto position
+    if (!auto) fields.push(0);
+    const raw = new TextEncoder().encode(JSON.stringify(fields));
+    const comp = await deflateRaw(raw);
+    const useComp = comp && comp.length < raw.length;
+    const body = new Uint8Array(1 + (useComp ? comp.length : raw.length));
+    body[0] = useComp ? 1 : 0;
+    body.set(useComp ? comp : raw, 1);
+    return 'TFDAV2.' + b64urlEncodeBytes(body);
+  }
+  async function decodeConfig(text) {
     const raw = String(text || '').trim();
-    if (!raw.startsWith('TFDAV1.')) throw new Error('不是 TodoFlow 配置串（应以 TFDAV1. 开头）');
-    let envelope;
-    try { envelope = JSON.parse(b64urlDecode(raw.slice('TFDAV1.'.length))); }
-    catch (e) { throw new Error('配置串已损坏，复制时可能漏了字符'); }
-    const obj = await decryptJson(envelope, passphrase, 'todoflow-config-enc');
-    if (!obj || obj.kind !== 'webdav-config' || !obj.config || !obj.config.url) {
+    const m = raw.match(/TFDAV2\.[A-Za-z0-9_-]+/);
+    if (!m) throw new Error('不是 TodoFlow 配置串（应以 TFDAV2. 开头）');
+    let fields;
+    try {
+      const body = b64urlDecodeBytes(m[0].slice('TFDAV2.'.length));
+      const data = body[0] === 1 ? await inflateRaw(body.subarray(1)) : body.subarray(1);
+      fields = JSON.parse(new TextDecoder().decode(data));
+    } catch (e) {
+      if (e && /不支持解压/.test(e.message)) throw e;
+      throw new Error('配置串已损坏，复制时可能漏了字符');
+    }
+    if (!Array.isArray(fields) || !fields[0] || !fields[1]) {
       throw new Error('配置串内容不完整');
     }
-    return obj.config;
+    let url = String(fields[0]).trim();
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    return {
+      url,
+      user: String(fields[1]).trim(),
+      pass: String(fields[2] || ''),
+      path: String(fields[3] || '').trim() || DEFAULT_CONFIG_PATH,
+      auto: fields[4] !== 0,
+    };
   }
 
   /* Quick-add syntax: "交报告 #工作 !高 明天" -> title/tags/priority/due */
@@ -244,6 +303,6 @@
   return {
     STATUSES, DEFAULT_GROUPS, PBKDF2_ITERATIONS, uid, normalizeTask, normalizeLink, mergeTasks, visibleTasks,
     sortTasks, mergeGroups, orderBetween, renormalize, pruneTombstones, tasksFingerprint,
-    encryptPackage, decryptPackage, encryptConfig, decryptConfig, parseQuickAdd,
+    encryptPackage, decryptPackage, encodeConfig, decodeConfig, DEFAULT_CONFIG_PATH, parseQuickAdd,
   };
 });

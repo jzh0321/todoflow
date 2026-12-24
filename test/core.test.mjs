@@ -40,14 +40,30 @@ const back = await C.decryptPackage(env, '口令-test');
 assert.equal(back.tasks[0].id, 'a');
 await assert.rejects(() => C.decryptPackage(env, 'wrong'), /解密失败/);
 
-const cfgText = await C.encryptConfig(
-  { url: 'https://dav.example.com/', user: 'zai', pass: 'secret-pass', key: 'data-key', path: 'todoflow/todoflow.enc.json', auto: true },
-  'export-pass');
-assert.ok(cfgText.startsWith('TFDAV1.'));
-assert.ok(!cfgText.includes('secret-pass') && !cfgText.includes('data-key'));
-const cfgBack = await C.decryptConfig(cfgText, 'export-pass');
-assert.equal(cfgBack.user, 'zai');
-await assert.rejects(() => C.decryptConfig(cfgText, 'wrong'), /解密失败/);
+// TFDAV2 compact config string: positional, defaults omitted, deflate
+const cfgText = await C.encodeConfig(
+  { url: 'https://dav.example.com/dav/', user: 'zhangsan', pass: 'mima123', path: 'todoflow/todoflow.enc.json', auto: true });
+assert.ok(cfgText.startsWith('TFDAV2.'));
+assert.ok(cfgText.length < 110, 'config string should be compact, got ' + cfgText.length);
+const cfgBack = await C.decodeConfig(cfgText);
+assert.deepEqual(cfgBack, {
+  url: 'https://dav.example.com/dav/', user: 'zhangsan', pass: 'mima123',
+  path: 'todoflow/todoflow.enc.json', auto: true,
+});
+// mixed clipboard text extracts; non-default path + auto off roundtrip
+const cfg2 = await C.encodeConfig(
+  { url: 'http://192.168.1.10:5244/dav/', user: 'u', pass: 'p', path: 'my/todo.json', auto: false });
+assert.deepEqual(await C.decodeConfig('分享给你 ' + cfg2 + ' 导入吧'), {
+  url: 'http://192.168.1.10:5244/dav/', user: 'u', pass: 'p', path: 'my/todo.json', auto: false,
+});
+// default path + auto off keeps position via placeholder
+const cfg3 = await C.encodeConfig(
+  { url: 'https://dav.example.com/', user: 'u', pass: 'p', path: '', auto: false });
+assert.equal((await C.decodeConfig(cfg3)).auto, false);
+assert.equal((await C.decodeConfig(cfg3)).path, 'todoflow/todoflow.enc.json');
+// old TFDAV1 rejected, missing fields rejected
+await assert.rejects(() => C.decodeConfig('TFDAV1.abc'), /TFDAV2/);
+await assert.rejects(() => C.encodeConfig({ url: '', user: '' }), /都要填/);
 
 const withLink = C.parseQuickAdd('看这篇 https://example.com/a?b=1#frag @学习', '2026-12-22');
 assert.equal(withLink.link, 'https://example.com/a?b=1#frag');
