@@ -60,15 +60,28 @@
     return [...byId.values()];
   }
 
-  function mergeGroups(local, remote) {
+  // removed: names the user renamed away or deleted; they stay gone even
+  // though defaults would otherwise be re-added on every merge
+  function mergeGroups(local, remote, removed) {
+    const gone = new Set((removed || []).map(g => String(g || '').trim()));
     const out = [];
     for (const list of [DEFAULT_GROUPS, local || [], remote || []]) {
+      for (const g of list) {
+        const name = String(g || '').trim().slice(0, 20);
+        if (name && !gone.has(name) && !out.includes(name)) out.push(name);
+      }
+    }
+    return out.slice(0, 30);
+  }
+  function mergeRemovedGroups(local, remote) {
+    const out = [];
+    for (const list of [local || [], remote || []]) {
       for (const g of list) {
         const name = String(g || '').trim().slice(0, 20);
         if (name && !out.includes(name)) out.push(name);
       }
     }
-    return out.slice(0, 30);
+    return out.slice(0, 60);
   }
 
   function visibleTasks(tasks) {
@@ -302,7 +315,7 @@
 
   return {
     STATUSES, DEFAULT_GROUPS, PBKDF2_ITERATIONS, uid, normalizeTask, normalizeLink, mergeTasks, visibleTasks,
-    sortTasks, mergeGroups, orderBetween, renormalize, pruneTombstones, tasksFingerprint,
+    sortTasks, mergeGroups, mergeRemovedGroups, orderBetween, renormalize, pruneTombstones, tasksFingerprint,
     encryptPackage, decryptPackage, encodeConfig, decodeConfig, DEFAULT_CONFIG_PATH, parseQuickAdd,
   };
 });

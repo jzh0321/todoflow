@@ -30,6 +30,8 @@ p = C.parseQuickAdd('交报告 @工作 #汇报', '2026-12-22');
 assert.equal(p.group, '工作');
 assert.equal(C.normalizeTask({ id: 'x', title: 'x', status: 'later' }).status, 'todo');
 assert.deepEqual(C.mergeGroups(['健身'], ['工作', '阅读']), ['工作', '生活', '学习', '健身', '阅读']);
+assert.deepEqual(C.mergeGroups(['工作'], ['学习'], ['工作', '学习']), ['生活']);
+assert.deepEqual(C.mergeRemovedGroups(['工作'], ['工作', '学习']), ['工作', '学习']);
 
 // encryption roundtrip + wrong passphrase
 const pkg = { app: 'todoflow', version: 1, exportedAt: 123, deviceId: 'dev', tasks: [t('a', 100)] };

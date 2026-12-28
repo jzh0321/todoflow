@@ -25,15 +25,18 @@
     try { return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key) || '{}')); }
     catch (e) { return { ...fallback }; }
   }
-  let state = load(DATA_KEY, { tasks: [], groups: C.DEFAULT_GROUPS.slice(), dirty: false, lastSyncAt: 0, deviceId: '', seeded: false });
-  state.groups = C.mergeGroups(state.groups, []);
+  let state = load(DATA_KEY, { tasks: [], groups: C.DEFAULT_GROUPS.slice(), removedGroups: [], dirty: false, lastSyncAt: 0, deviceId: '', seeded: false });
+  state.removedGroups = C.mergeRemovedGroups(state.removedGroups, []);
+  state.groups = C.mergeGroups(state.groups, [], state.removedGroups);
   if (!state.deviceId) state.deviceId = C.uid();
   state.tasks = (state.tasks || []).map(C.normalizeTask).filter(Boolean);
   let settings = load(SETTINGS_KEY, { url: '', user: '', pass: '', path: 'todoflow/todoflow.enc.json', auto: true, verified: false });
   settings.key = BUILTIN_KEY;
   let query = '';
   let showDone = localStorage.getItem('todoflow.showDone') !== '0';
-  let groupFilter = 'all'; // 'all' | '' (未分组) | group name
+  let groupFilter = localStorage.getItem('todoflow.groupFilter') || 'all'; // 'all' | '' (未分组) | group name
+  if (groupFilter !== 'all' && groupFilter !== '' && !state.groups.includes(groupFilter)) groupFilter = 'all';
+  function setGroupFilter(v) { groupFilter = v; localStorage.setItem('todoflow.groupFilter', v); }
   let syncBusy = false;
   let syncError = '';
 
@@ -77,7 +80,7 @@
     $('#dialogScrim').classList.remove('open');
     if (dialogResolve) { const r = dialogResolve; dialogResolve = null; r(value); }
   }
-  function openDialog({ title, message, okText, input, placeholder }) {
+  function openDialog({ title, message, okText, input, placeholder, initial }) {
     return new Promise(resolve => {
       dialogResolve = resolve;
       $('#dialogTitle').textContent = title;
@@ -85,7 +88,7 @@
       $('#dialogMsg').hidden = !message;
       const inp = $('#dialogInput');
       inp.hidden = !input;
-      inp.value = '';
+      inp.value = initial || '';
       inp.placeholder = placeholder || '';
       $('#dialogOk').textContent = okText || '确定';
       $('#dialogScrim').classList.add('open');
@@ -95,8 +98,8 @@
   function askConfirm(title, message, okText) {
     return openDialog({ title, message, okText }).then(v => v === true);
   }
-  function askPrompt(title, placeholder) {
-    return openDialog({ title, okText: '确定', input: true, placeholder });
+  function askPrompt(title, placeholder, initial) {
+    return openDialog({ title, okText: '确定', input: true, placeholder, initial });
   }
   $('#dialogOk').addEventListener('click', () => {
     const inp = $('#dialogInput');
@@ -200,6 +203,7 @@
       state.groups.map(g => gBtn(g, esc(g), gCount(g))).join('') +
       (gCount('') ? gBtn('', '未分组', gCount('')) : '') +
       '<button class="group-chip add" id="addGroupBtn">＋ 分组</button>' +
+      '<button class="group-chip" id="manageGroupBtn">管理分组</button>' +
       '<span class="done-actions">' +
       '<button class="group-chip" id="toggleDoneBtn">' + (showDone ? '隐藏已完成' : '显示已完成') + '</button>' +
       (allVisible.some(t => t.status === 'done')
@@ -241,7 +245,7 @@
       order: col.length ? col[col.length - 1].order + 1024 : now,
       createdAt: now, updatedAt: now,
     });
-    if (t.group && !state.groups.includes(t.group)) state.groups = C.mergeGroups(state.groups, [t.group]);
+    if (t.group && !state.groups.includes(t.group)) { state.removedGroups = state.removedGroups.filter(g => g !== t.group); state.groups = C.mergeGroups(state.groups, [t.group], state.removedGroups); }
     state.tasks.push(t);
     touch(); render();
     return t;
@@ -493,13 +497,15 @@
       const name = ((await askPrompt('新建分组', '分组名称')) || '').trim().slice(0, 20);
       if (!name) return;
       if (state.groups.includes(name)) { toast('分组已存在'); return; }
-      state.groups = C.mergeGroups(state.groups, [name]);
-      groupFilter = name;
+      state.removedGroups = state.removedGroups.filter(g => g !== name);
+      state.groups = C.mergeGroups(state.groups, [name], state.removedGroups);
+      setGroupFilter(name);
       touch(); render();
       return;
     }
+    if (e.target.closest('#manageGroupBtn')) { openGroupManage(); return; }
     const b = e.target.closest('[data-group-filter]'); if (!b) return;
-    groupFilter = b.dataset.groupFilter;
+    setGroupFilter(b.dataset.groupFilter);
     render();
   });
   $('#tabs').addEventListener('click', e => {
@@ -546,7 +552,7 @@
   function buildPackage(tasks) {
     // demo tasks never leave this device
     return { app: 'todoflow', version: 1, exportedAt: Date.now(), deviceId: state.deviceId,
-      tasks: tasks.filter(t => !t.demo), groups: state.groups };
+      tasks: tasks.filter(t => !t.demo), groups: state.groups, removedGroups: state.removedGroups };
   }
 
   async function syncNow(reason) {
@@ -560,6 +566,7 @@
       const res = await davFetch('GET');
       let remoteTasks = [];
       let remoteGroups = [];
+      let remoteRemoved = [];
       let remoteExists = false;
       if (res.status === 200) {
         remoteExists = true;
@@ -567,6 +574,7 @@
         const pkg = await C.decryptPackage(envelope, settings.key);
         remoteTasks = pkg.tasks.filter(t => !(t && t.demo));
         remoteGroups = pkg.groups || [];
+        remoteRemoved = pkg.removedGroups || [];
       } else if (res.status === 401 || res.status === 403) {
         throw new Error('WebDAV 认证失败：检查用户名和应用密码');
       } else if (res.status !== 404) {
@@ -580,12 +588,15 @@
         merged = merged.filter(t => !t.demo);
         demoRemoved = before - merged.length;
       }
-      const mergedGroups = C.mergeGroups(state.groups, remoteGroups);
+      const mergedRemoved = C.mergeRemovedGroups(state.removedGroups, remoteRemoved);
+      const mergedGroups = C.mergeGroups(state.groups, remoteGroups, mergedRemoved);
       const needUpload = !remoteExists || state.dirty ||
         C.tasksFingerprint(merged.filter(t => !t.demo)) !== C.tasksFingerprint(remoteTasks.map(C.normalizeTask).filter(Boolean)) ||
-        JSON.stringify(mergedGroups) !== JSON.stringify(C.mergeGroups(remoteGroups, []));
+        JSON.stringify(mergedGroups) !== JSON.stringify(C.mergeGroups(remoteGroups, [], remoteRemoved)) ||
+        JSON.stringify(mergedRemoved) !== JSON.stringify(C.mergeRemovedGroups(remoteRemoved, []));
       if (needUpload) {
         await ensureParentDir();
+        state.groups = mergedGroups; state.removedGroups = mergedRemoved;
         const envelope = await C.encryptPackage(buildPackage(merged), settings.key);
         const put = await davFetch('PUT', JSON.stringify(envelope), reason === 'hide');
         if (!put.ok) throw new Error('WebDAV 上传失败（HTTP ' + put.status + '）');
@@ -594,13 +605,17 @@
       // local state over the sync snapshot instead of overwriting it
       let finalTasks = C.pruneTombstones(C.mergeTasks(state.tasks, merged));
       if (remoteExists) finalTasks = finalTasks.filter(t => !t.demo);
-      const finalGroups = C.mergeGroups(state.groups, mergedGroups);
+      const finalRemoved = C.mergeRemovedGroups(state.removedGroups, mergedRemoved);
+      const finalGroups = C.mergeGroups(state.groups, mergedGroups, finalRemoved);
       state.tasks = finalTasks;
       state.groups = finalGroups;
+      state.removedGroups = finalRemoved;
+      if (groupFilter !== 'all' && groupFilter !== '' && !finalGroups.includes(groupFilter)) setGroupFilter('all');
       state.dirty =
         C.tasksFingerprint(finalTasks.filter(t => !t.demo)) !==
           C.tasksFingerprint(merged.filter(t => !t.demo)) ||
-        JSON.stringify(finalGroups) !== JSON.stringify(mergedGroups);
+        JSON.stringify(finalGroups) !== JSON.stringify(mergedGroups) ||
+        JSON.stringify(finalRemoved) !== JSON.stringify(mergedRemoved);
       state.lastSyncAt = Date.now();
       if (!settings.verified) {
         settings.verified = true;
@@ -811,7 +826,8 @@
       const pkg = await C.decryptPackage(envelope, settings.key);
       const before = C.visibleTasks(state.tasks).length;
       state.tasks = C.pruneTombstones(C.mergeTasks(state.tasks, pkg.tasks.filter(t => !(t && t.demo))));
-      state.groups = C.mergeGroups(state.groups, pkg.groups || []);
+      state.removedGroups = C.mergeRemovedGroups(state.removedGroups, pkg.removedGroups || []);
+      state.groups = C.mergeGroups(state.groups, pkg.groups || [], state.removedGroups);
       touch(); render();
       toast('导入合并完成：' + before + ' → ' + C.visibleTasks(state.tasks).length + ' 条');
     } catch (err) { toast(err.message || '导入失败'); }
@@ -825,6 +841,52 @@
     state.tasks = state.tasks.filter(t => !t.demo);
     const n = before - state.tasks.length;
     touch(); render(); toast(n ? '已清除 ' + n + ' 条演示数据' : '没有演示数据');
+  });
+
+  /* ---------------- group manage: rename / delete ---------------- */
+  function renderGroupManage() {
+    $('#groupManageList').innerHTML = state.groups.length ? state.groups.map(g => {
+      const n = C.visibleTasks(state.tasks).filter(t => (t.group || '') === g).length;
+      return '<div class="gm-row"><span class="gm-dot" style="background:' + groupColor(g) + '"></span>' +
+        '<span class="gm-name">' + esc(g) + '</span><span class="gm-count">' + n + ' 条</span>' +
+        '<button class="gm-btn" data-gm-rename="' + esc(g) + '">重命名</button>' +
+        '<button class="gm-btn danger" data-gm-delete="' + esc(g) + '">删除</button></div>';
+    }).join('') : '<p class="hint">暂无分组，点分组条的「＋ 分组」新建。</p>';
+  }
+  function openGroupManage() { renderGroupManage(); $('#groupManageScrim').classList.add('open'); }
+  $('#groupManageClose').addEventListener('click', () => closeSheet('groupManageScrim'));
+  $('#groupManageScrim').addEventListener('click', async e => {
+    if (e.target === e.currentTarget) { closeSheet('groupManageScrim'); return; }
+    const rb = e.target.closest('[data-gm-rename]');
+    const db = e.target.closest('[data-gm-delete]');
+    if (rb) {
+      const old = rb.dataset.gmRename;
+      const name = ((await askPrompt('重命名分组', '新名称', old)) || '').trim().slice(0, 20);
+      if (!name || name === old) return;
+      if (state.groups.includes(name)) { toast('分组已存在'); return; }
+      const now = Date.now();
+      state.groups = state.groups.map(g => (g === old ? name : g));
+      state.removedGroups = C.mergeRemovedGroups(state.removedGroups.filter(g => g !== name), [old]);
+      for (const t of state.tasks) if ((t.group || '') === old) { t.group = name; t.updatedAt = now; }
+      if (groupFilter === old) setGroupFilter(name);
+      touch(); render(); renderGroupManage();
+      toast('已重命名为「' + name + '」');
+      return;
+    }
+    if (db) {
+      const name = db.dataset.gmDelete;
+      const n = C.visibleTasks(state.tasks).filter(t => (t.group || '') === name).length;
+      const ok = await askConfirm('删除分组「' + name + '」？',
+        n ? '该分组下 ' + n + ' 条待办会变为未分组，待办本身不删除。' : '该分组下没有待办，删除后可重新新建。', '删除');
+      if (!ok) return;
+      const now = Date.now();
+      state.groups = state.groups.filter(g => g !== name);
+      state.removedGroups = C.mergeRemovedGroups(state.removedGroups, [name]);
+      for (const t of state.tasks) if ((t.group || '') === name) { t.group = ''; t.updatedAt = now; }
+      if (groupFilter === name) setGroupFilter('all');
+      touch(); render(); renderGroupManage();
+      toast('已删除分组「' + name + '」');
+    }
   });
 
   /* ---------------- PWA ---------------- */
