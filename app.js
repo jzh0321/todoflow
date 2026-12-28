@@ -167,7 +167,7 @@
       try { host = new URL(t.link).host; } catch (e) {}
       chips.push('<a class="chip link" href="' + esc(t.link) + '" target="_blank" rel="noopener" data-link title="' + esc(t.link) + '">🔗 ' + esc(host) + '</a>');
     }
-    return '<article class="card' + (t.status === 'done' ? ' done' : '') + '" draggable="' + (!query) + '" data-id="' + t.id + '">' +
+    return '<article class="card prio-' + (t.priority || 0) + (t.status === 'done' ? ' done' : '') + '" draggable="' + (!query) + '" data-id="' + t.id + '">' +
       '<div class="card-main">' +
       '<button class="check" data-check="' + t.id + '" aria-label="完成/恢复">' + (t.status === 'done' ? '✓' : '') + '</button>' +
       '<div class="card-body"><div class="card-title">' + esc(t.title) + '</div>' +
