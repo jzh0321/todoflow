@@ -326,7 +326,8 @@
     document.querySelectorAll('[data-add]').forEach(btn => {
       btn.addEventListener('click', () => openEditor(null, btn.dataset.add));
     });
-    document.querySelectorAll('.col-list').forEach(list => {
+    // whole column is the drop target: head, padding and empty space below cards all accept the drop
+    document.querySelectorAll('.col').forEach(list => {
       list.addEventListener('dragover', e => {
         if (!dragId) return;
         e.preventDefault();
@@ -346,7 +347,7 @@
       list.addEventListener('drop', e => {
         e.preventDefault();
         if (!dragId) return;
-        const status = list.dataset.list;
+        const status = list.dataset.status;
         const over = e.target.closest('.card');
         let beforeId = null;
         if (over && over.dataset.id !== dragId) {
