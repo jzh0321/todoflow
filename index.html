@@ -42,7 +42,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 .wrap{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:14px 18px calc(26px + var(--safe-b))}
 /* ---------- top bar ---------- */
 .topbar{position:sticky;top:12px;z-index:30;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:999px;opacity:.96}
-.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:.2px;white-space:nowrap}
+.logo{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;-webkit-user-select:none;font-weight:800;font-size:17px;letter-spacing:.2px;white-space:nowrap}
 .logo-mark{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;font-size:16px;
   background:linear-gradient(145deg,var(--accent2),var(--accent));box-shadow:0 8px 18px rgba(217,35,35,.35),inset 0 1px 0 rgba(255,255,255,.55)}
 .logo small{display:block;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:2px}
@@ -106,6 +106,9 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 .col[data-status=done] .col-dot{background:linear-gradient(145deg,#6ee7b7,#059669)}
 .col-title{font-weight:800;font-size:16px}
 .col-count{font-size:12px;color:var(--muted);background:rgba(255,255,255,.55);border-radius:999px;padding:2px 9px}
+.col-clear{margin-left:auto;border:1px solid rgba(239,68,68,.4);background:rgba(255,255,255,.55);color:#b91c1c;
+  border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.col-clear:hover{background:rgba(239,68,68,.14)}
 .col-add{margin-left:auto;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.7);
   background:rgba(255,255,255,.55);font-size:18px;line-height:1;cursor:pointer;color:var(--ink)}
 .col-list{display:flex;flex-direction:column;gap:10px;min-height:120px;border-radius:18px;padding:2px;flex:1}
@@ -240,8 +243,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 .cfg-row input{flex:1 1 160px;min-width:0}
 .btn-sync{padding:14px 34px;font-size:16px;font-weight:800;
   box-shadow:0 14px 30px rgba(217,35,35,.38),inset 0 1px 0 rgba(255,255,255,.55)}
-  border-color:#f59e0b!important;box-shadow:0 0 0 4px rgba(245,158,11,.22)}
-.done-actions{margin-left:auto;display:inline-flex;gap:8px;align-items:center}
+.done-actions{margin-left:auto;display:inline-flex;gap:10px;align-items:center;padding-left:14px}
 .done-actions .group-chip{padding:7px 12px;font-size:12.5px}
 #clearDoneBtn{color:#b91c1c;border-color:rgba(239,68,68,.4)}
 #clearDoneBtn.armed{background:linear-gradient(145deg,#f87171,#dc2626);color:#fff;border-color:transparent}
@@ -295,7 +297,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
     -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
   .groups>*{flex:none}
   .group-chip{flex:none}
-  .done-actions{margin-left:6px;flex:none}
+  .done-actions{margin-left:10px;flex:none;padding-left:10px;gap:10px}
   .due-note{flex:none}
   body.hide-done .tabs button[data-tab-btn=done]{display:none}
   .groups::-webkit-scrollbar{display:none}
@@ -365,7 +367,7 @@ body::after{width:46vw;height:46vw;min-width:300px;min-height:300px;background:r
 <div class="blob"></div>
 <div class="wrap">
   <header class="topbar glass">
-    <div class="logo"><span class="logo-mark">✓</span><span>TodoFlow<small>待办流</small></span></div>
+    <div class="logo" id="logo" title="双击强制更新并拉取最新"><span class="logo-mark">✓</span><span>TodoFlow<small>待办流</small></span></div>
     <label class="search"><span class="sicon">🔍</span><input id="search" type="text" placeholder="搜索待办、标签、备注…"></label>
     <button class="pill-btn" id="syncBtn" title="立即同步"><span class="sync-dot" id="syncDot"></span><span class="sync-label" id="syncLabel">未配置同步</span><span id="syncShort">同步</span></button>
     <button class="pill-btn" id="installBtn" hidden>安装</button>

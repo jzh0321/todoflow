@@ -186,7 +186,10 @@
       '<section class="col glass" data-status="' + s + '">' +
       '<div class="col-head"><span class="col-dot"></span><span class="col-title">' + STATUS_LABEL[s] + '</span>' +
       '<span class="col-count">' + byStatus[s].length + '</span>' +
-      '<button class="col-add" data-add="' + s + '" aria-label="在此列添加">＋</button></div>' +
+      (s === 'done'
+        ? (byStatus.done.length
+          ? '<button class="col-clear" id="clearDoneGroupBtn" title="只清空当前选中分组的已完成">清空</button>' : '')
+        : '<button class="col-add" data-add="' + s + '" aria-label="在此列添加">＋</button>') + '</div>' +
       '<div class="col-list" data-list="' + s + '">' +
       (byStatus[s].length ? byStatus[s].map(cardHtml).join('')
         : '<div class="empty">' + (query ? '没有匹配的待办' : '拖卡片到这里<br>或点 ＋ 添加') + '</div>') +
@@ -477,23 +480,7 @@
       toast(showDone ? '已显示已完成' : '已隐藏已完成');
       return;
     }
-    const clearBtn = e.target.closest('#clearDoneBtn');
-    if (clearBtn) {
-      const done = state.tasks.filter(t => t.status === 'done' && !t.deletedAt);
-      if (!done.length) { toast('没有已完成待办'); return; }
-      const ok = await askConfirm('清空已完成',
-        '清空全部 ' + done.length + ' 条已完成待办？删除会同步到各设备。', '清空');
-      if (!ok) return;
-      const now = Date.now();
-      for (const t of done) {
-        if (t.demo) t.deletedAt = now; // demo hard-removed below
-        else { t.deletedAt = now; t.updatedAt = now; }
-      }
-      state.tasks = state.tasks.filter(t => !t.demo || !t.deletedAt);
-      touch(); render();
-      toast('已清空 ' + done.length + ' 条已完成');
-      return;
-    }
+    if (e.target.closest('#clearDoneBtn')) { await clearDone('all'); return; }
     if (e.target.closest('#addGroupBtn')) {
       const name = ((await askPrompt('新建分组', '分组名称')) || '').trim().slice(0, 20);
       if (!name) return;
@@ -888,6 +875,48 @@
       touch(); render(); renderGroupManage();
       toast('已删除分组「' + name + '」');
     }
+  });
+
+  /* ---------------- clear done (all / current group) ---------------- */
+  async function clearDone(scope) {
+    const done = state.tasks.filter(t => t.status === 'done' && !t.deletedAt &&
+      (scope === 'all' || (t.group || '') === scope));
+    if (!done.length) { toast('没有已完成待办'); return; }
+    const label = scope === 'all' ? '全部' : '「' + (scope || '未分组') + '」分组的';
+    const ok = await askConfirm('清空已完成',
+      '清空' + label + ' ' + done.length + ' 条已完成待办？删除会同步到各设备。', '清空');
+    if (!ok) return;
+    const now = Date.now();
+    for (const t of done) { t.deletedAt = now; if (!t.demo) t.updatedAt = now; }
+    state.tasks = state.tasks.filter(t => !t.demo || !t.deletedAt);
+    touch(); render();
+    toast('已清空 ' + done.length + ' 条已完成');
+  }
+  $('#board').addEventListener('click', async e => {
+    if (e.target.closest('#clearDoneGroupBtn')) await clearDone(groupFilter);
+  });
+
+  /* ---------------- double-click title: force update + pull latest ---------------- */
+  let forceUpdating = false;
+  $('#logo').addEventListener('dblclick', async () => {
+    if (forceUpdating) return;
+    forceUpdating = true;
+    toast('正在拉取最新数据并强制更新…');
+    try { if (configured()) await syncNow('manual'); } catch (e) { /* still update the app */ }
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.update().catch(() => {})));
+        await Promise.all(regs.map(r => r.unregister().catch(() => {})));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+    } catch (e) { /* reload anyway */ }
+    const url = new URL(location.href);
+    url.searchParams.set('v', String(Date.now()));
+    location.replace(url.toString());
   });
 
   /* ---------------- PWA ---------------- */
